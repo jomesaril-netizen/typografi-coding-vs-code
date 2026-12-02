@@ -1,0 +1,63 @@
+import { chromium } from 'playwright-core';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtemp, rm, copyFile, access } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { once } from 'node:events';
+
+const [html, output] = process.argv.slice(2);
+if (!html || !output || !output.toLowerCase().endsWith('.mp4')) {
+  throw Error('Usage: node scripts/render.mjs input.html output.mp4');
+}
+await access(html);
+const work = await mkdtemp(path.join(tmpdir(), 'typografi-'));
+let browser, encoder;
+try {
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  const page = await browser.newPage();
+  await page.goto(pathToFileURL(path.resolve(html)).href + '?render');
+  const { duration, offset, audio, cues } = await page.evaluate(() => song);
+  if (!(Number.isFinite(duration) && duration > 0 && Number.isFinite(offset) && offset >= 0 && cues.length)) {
+    throw Error('Invalid duration, offset, or empty cue list');
+  }
+  let last = 0;
+  for (const cue of cues) {
+    if (!(cue.code && last <= cue.at && cue.at < cue.end && cue.end <= duration)) throw Error('Invalid cue: ' + cue.code);
+    last = cue.end;
+    let time = cue.at, count = 0;
+    for (const [t,n] of cue.marks || []) {
+      if (!(time < t && t < last && Number.isInteger(n) && count <= n && n <= Array.from(cue.code).length)) throw Error('Invalid mark: ' + cue.code);
+      time = t; count = n;
+    }
+  }
+  const args = ['-v','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0'];
+  if (audio) {
+    const file = path.resolve(path.dirname(html),audio);
+    await access(file);
+    const length = Number(execFileSync(process.env.FFPROBE || 'ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',file],{encoding:'utf8'}).trim());
+    if (!(length + 0.025 >= offset + duration)) throw Error('Audio ends before clip');
+    args.push('-ss',String(offset),'-i',file,'-map','0:v:0','-map','1:a:0','-c:a','aac','-b:a','192k');
+  }
+  const temp = path.join(work,'render.mp4');
+  args.push('-t',String(duration),'-c:v','libx264','-crf','17','-preset','veryfast','-pix_fmt','yuv420p','-movflags','+faststart',temp);
+  encoder = spawn(process.env.FFMPEG || 'ffmpeg',args,{stdio:['pipe','ignore','inherit'],windowsHide:true});
+  const closed = once(encoder,'close');
+  closed.catch(()=>{});
+  encoder.stdin.on('error',()=>{});
+  for (let i=0;i<Math.ceil(duration*60);i++) {
+    const jpg = await page.evaluate(t=>{
+      window.drawFrame(t);
+      return document.querySelector('canvas').toDataURL('image/jpeg',0.96).split(',')[1];
+    },i/60);
+    await new Promise((resolve,reject)=>encoder.stdin.write(Buffer.from(jpg,'base64'),err=>err?reject(err):resolve()));
+  }
+  encoder.stdin.end();
+  if ((await closed)[0] !== 0) throw Error('FFmpeg render failed');
+  await copyFile(temp,output,constants.COPYFILE_EXCL);
+} finally {
+  encoder?.kill();
+  await browser?.close();
+  await rm(work,{recursive:true,force:true});
+}
