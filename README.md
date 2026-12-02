@@ -1,25 +1,39 @@
-# Typografi Coding VS Code
+# Tipografi Coding VS Code
 
-Skill untuk membuat lirik bergaya pseudo-Rust dengan ketikan sesuai vokal dan kamera halus. Agen membaca [SKILL.md](SKILL.md) sebagai titik masuk. Contoh perintah pengguna: *Buat versi 60 detik dari rekaman ini, ikuti vokal per kata.*
+Kirim **judul lagu + artis** atau **link track Spotify** ke agen. Skill mencari rekaman, mengambil audio, mencari teks lirik, dan mengukur waktu kata pada rekaman itu. Hasilnya berupa HTML yang dapat diedit dan video vertikal 576 × 1024, 60 fps.
 
-## Instalasi
+## Memasang skill
 
-Clone repositori ini ke folder skill agen, misalnya ~/.codex/skills/typografi-coding-vs-code untuk Codex. Untuk agen lain, arahkan agen ke SKILL.md. File assets/panggung.html bisa langsung dibuka di browser untuk mencoba demo visual asli **Lampu Kota** berdurasi 7,5 detik.
+Clone repo ke folder skill agen (misalnya ~/.codex/skills/typografi-coding-vs-code) atau arahkan agen ke [SKILL.md](SKILL.md). Contoh pesan: *“Bikin Mangu — Fourtwnty, 30 detik, pakai skill ini.”* Agen menjalankan langkah teknis di bawah.
 
-## Render MP4
+## Menjalankan di mesin agen
 
-Gunakan Node.js 20+, FFmpeg dengan libx264, dan Chromium. Dari root repositori jalankan:
+Diperlukan akses internet untuk pencarian dan model pertama, FFmpeg dan FFprobe, Python 3.10+ dengan faster-whisper, serta Node.js 20+ dan Chromium untuk ekspor. uv menyiapkan paket Python di environment terisolasi. Alternatifnya gunakan python -m venv, instal requirements.txt di venv itu, lalu jalankan python scripts/prepare.py. Gunakan sumber yang sesuai untuk tujuan penggunaan.
 
 ~~~sh
 npm ci
 npx --no-install playwright-core install chromium
-node scripts/render.mjs assets/panggung.html demo.mp4
+uv run --with-requirements requirements.txt python scripts/prepare.py "Mangu" --artist Fourtwnty --language id --duration 30 --out hasil/mangu
+node scripts/render.mjs hasil/mangu/index.html hasil/mangu/mangu.mp4
 ~~~
 
-Jika memakai Chromium yang sudah terpasang, isi variabel lingkungan CHROMIUM_PATH dengan path executable dan lewati instalasi browser. FFMPEG dan FFPROBE dapat diisi bila executable berada di luar PATH. Untuk lagu sendiri, letakkan audio di samping salinan HTML dan edit objek song sesuai SKILL.md. Gunakan nama output baru.
+Untuk Spotify, berikan URL track sebagai argumen pertama. --country menentukan storefront Apple (default ID); --model menerima nama atau folder model Whisper lokal. FFMPEG, FFPROBE, YT_DLP dan CHROMIUM_PATH bisa diisi dengan lokasi executable. Agen memeriksa rilis, panjang media dan kecocokan teks. Preview resmi bisa berbeda per negara. Pencarian cadangan memerlukan kanal artis dan versi yang cocok. Jika sumber menghalangi akses atau katalog lirik kosong, [panduan agen](SKILL.md) menjelaskan pemulihannya.
 
-Demo menghasilkan video 576 × 1024, 60 fps, 450 frame. Dengan audio, renderer memotong rekaman memakai offset dan durasi klip. Periksa hasil dengan:
+## Mengedit kata dan timing
+
+- source.json memuat rilis, sumber audio, sumber lirik bila ditemukan, offset dan durasi. Simpan clip.m4a di samping index.html untuk playback.
+- transcript.json adalah **perkiraan transkripsi dari audio**. lyrics.txt adalah teks pembanding. Jika kedua sumber berbeda terlalu jauh, proses berhenti sebelum membuat animasi. Kesamaan teks belum membuktikan akurasi timing; dengarkan bagian dengan vokal cepat atau bertumpuk.
+- words.json adalah data final. Setiap elemen memuat word, start, end (detik relatif klip), dan line (ID frasa). Urutan dan tanda baca dipertahankan. Ubah data ini bila perlu, lalu jalankan perintah berikut. Tidak perlu mengunduh atau mentranskripsi ulang.
 
 ~~~sh
-ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of json demo.mp4
+python scripts/prepare.py --out hasil/mangu --reviewed hasil/mangu/words.json
 ~~~
+
+Untuk mencoba render tanpa internet setelah dependensi tersedia, buka [demo orisinal Lampu Kota](assets/panggung.html) atau render langsung:
+
+~~~sh
+node scripts/render.mjs assets/panggung.html demo.mp4
+python -m unittest discover -s tests
+~~~
+
+Media lagu yang dihasilkan tetap di folder hasil lokal.

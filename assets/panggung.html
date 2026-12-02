@@ -46,10 +46,19 @@ function tint(token, n) {
   for (const ch of token) seed = (seed*31 + ch.codePointAt(0)) >>> 0;
   return palette[seed%palette.length];
 }
-const rows = song.cues.map(cue => {
+const rows = song.cues.map((cue,index) => {
   let column = 0;
-  const pieces = tokens(cue.code).map((s,n) => {
-    const part = {s, col:column, color:tint(s,n)};
+  // Keep words inside the Rust literal readable as distinct coloured groups.
+  const spans = cue.words ? [
+    ['sing!',palette[3]], ['("',palette[2]],
+    ...cue.words.flatMap((w,k)=>[
+      ...(k ? [[' ','#bbc4cc']] : []),
+      [w.word.replaceAll('\\','\\\\').replaceAll('"','\\"'),palette[(index+k)%palette.length]]
+    ]),
+    ['");',palette[2]]
+  ] : tokens(cue.code).map((s,n)=>[s,tint(s,n)]);
+  const pieces = spans.map(([s,color]) => {
+    const part = {s, col:column, color};
     column += chars(s).length;
     return part;
   });
@@ -68,7 +77,9 @@ for(const row of rows){
 }
 function typed(row,t) {
   // Marks opsional: [detik relatif klip, jumlah karakter kumulatif].
-  const anchors = [[row.at,0], ...(row.marks || []), [row.end,row.size]];
+  if(t<row.at)return 0;
+  if(t>=row.end)return row.size;
+  const anchors = [[row.at,row.initialCount || 0], ...(row.marks || []), [row.end,row.sungCount ?? row.size]];
   let [a,x] = anchors[0];
   for (const [b,y] of anchors.slice(1)) {
     if (t <= b) return x+(y-x)*clamp((t-a)/Math.max(.001,b-a));
@@ -84,7 +95,8 @@ function scene(t) {
   let camX=0, camY=0, weight=0;
   for(let k=-12;k<=12;k++){
     const sample=t+k/45;
-    let j=0;
+    let j=Math.max(0,i-1);
+    while(j && rows[j].at>sample) j--;
     while(j+1<rows.length && rows[j+1].at<=sample) j++;
     const w=(13-Math.abs(k))**2;
     camX+=w*Math.max(-80,typed(rows[j],sample)*step-W*.65);
@@ -94,12 +106,12 @@ function scene(t) {
   camX/=weight; camY/=weight;
   const zoom=1.03+.075*Math.sin(t*.95);
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-  ctx.fillStyle="#020304"; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#090d13"; ctx.fillRect(0,0,W,H);
   ctx.save(); ctx.translate(W*.5,H*.55); ctx.rotate(.065*Math.sin(t*1.11)-.022);
   ctx.scale(zoom,zoom); ctx.transform(1,.045*Math.sin(t*.77),.028,1,0,0);
   ctx.translate(-W*.5-camX,-camY);
   ctx.font=font; ctx.textBaseline="alphabetic";
-  if (i<4) {
+  if (i<4 && !song.cues[0].words) {
     ctx.save(); ctx.globalAlpha=.43; ctx.fillStyle="#a5adba";
     ctx.font="bold 20px monospace"; ctx.fillText("src  ›  "+song.file,4,-102); ctx.restore();
   }
@@ -128,9 +140,20 @@ function scene(t) {
     ctx.restore();
   }
   ctx.restore();
+  // Keep the editor identity legible through close-ups and camera moves.
+  ctx.fillStyle="#121821";ctx.fillRect(0,0,W,43);
+  ctx.fillStyle="#1c2430";ctx.fillRect(0,43,Math.min(W,270),41);
+  ctx.fillStyle="#55b5ef";ctx.fillRect(0,43,Math.min(W,270),2);
+  ctx.textBaseline="middle";ctx.font="16px system-ui";ctx.fillStyle="#afb8c5";
+  ctx.fillText("File    Edit    Selection    View",18,22);
+  ctx.fillStyle="#e6a876";ctx.fillText("RS",18,64);
+  ctx.fillStyle="#e8eff7";ctx.fillText(song.file,54,64,192);
+  ctx.fillStyle="#142c40";ctx.fillRect(0,H-29,W,29);
+  ctx.font="15px monospace";ctx.fillStyle="#d1e4f0";
+  ctx.fillText("main",16,H-14);ctx.fillText("Ln "+(i+1)+"   Col "+(Math.floor(n)+1)+"    Rust",W-232,H-14);
   const shade=ctx.createRadialGradient(W*.52,H*.54,W*.18,W*.5,H*.51,H*.57);
   shade.addColorStop(0,"rgba(0,0,0,0)");shade.addColorStop(.57,"rgba(0,0,0,.36)");
-  shade.addColorStop(1,"rgba(0,0,0,.97)");ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+  shade.addColorStop(1,"rgba(0,0,0,.97)");ctx.fillStyle=shade;ctx.fillRect(0,84,W,H-113);
   ctx.fillStyle="rgba(0,0,0,"+(1-ease(t/.38))+")";ctx.fillRect(0,0,W,H);
 }
 // Untuk ekspor, buka ?render dan panggil drawFrame(detik) per bingkai.

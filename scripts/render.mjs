@@ -26,7 +26,27 @@ try {
   for (const cue of cues) {
     if (!(cue.code && last <= cue.at && cue.at < cue.end && cue.end <= duration)) throw Error('Invalid cue: ' + cue.code);
     last = cue.end;
-    let time = cue.at, count = 0;
+    if (cue.words) {
+      if (!Array.isArray(cue.words) || !cue.words.length) throw Error('Empty lyric row');
+      const literal = cue.words.map(w=>w.word.replaceAll('\\','\\\\').replaceAll('"','\\"')).join(' ');
+      if (cue.code !== 'sing!("'+literal+'");' || cue.at !== cue.words[0].start || cue.end !== cue.words.at(-1).end) {
+        throw Error('Teks atau timing berbeda dari sumber kata. Koreksi kata dan bangun ulang cue.');
+      }
+      let pos = Array.from('sing!("').length, previousEnd = cue.at;
+      const expected = [];
+      for (const [i,w] of cue.words.entries()) {
+        if (!(w.start >= previousEnd && w.start < w.end)) throw Error('Waktu kata tumpang tindih');
+        if (w.start > previousEnd) expected.push([w.start,pos]);
+        pos += (i ? 1 : 0) + Array.from(w.word.replaceAll('\\','\\\\').replaceAll('"','\\"')).length;
+        expected.push([w.end,pos]);
+        previousEnd = w.end;
+      }
+      expected.pop();
+      if (cue.initialCount !== 7 || cue.sungCount !== pos || JSON.stringify(cue.marks)!==JSON.stringify(expected)) {
+        throw Error('Jangkar ketikan berbeda dari waktu kata; buat ulang dengan prepare.py');
+      }
+    }
+    let time = cue.at, count = cue.initialCount ?? 0;
     for (const [t,n] of cue.marks || []) {
       if (!(time < t && t < last && Number.isInteger(n) && count <= n && n <= Array.from(cue.code).length)) throw Error('Invalid mark: ' + cue.code);
       time = t; count = n;
