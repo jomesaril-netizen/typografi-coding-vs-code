@@ -14,8 +14,11 @@ import sys
 import unicodedata
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
+from december import timeline_for
 
 ROOT = Path(__file__).resolve().parents[1]
+DECEMBER_PRESETS = {"december", "december-closeup"}
+CODE_PRESETS = DECEMBER_PRESETS | {"dashboard", "macro-outro"}
 AGENT = "typografi-coding-vs-code/1.1 (github.com/jomesaril-netizen/typografi-coding-vs-code)"
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("FFPROBE", "ffprobe")
@@ -295,7 +298,7 @@ def find_full_recording(track, out):
     raise ValueError("Pencarian kanal artis belum menemukan rekaman yang cocok.")
 
 
-def make_cues(words, duration):
+def make_cues(words, duration, max_lyric_chars=26):
     groups = []
     last_end = 0
     for w in words:
@@ -310,8 +313,13 @@ def make_cues(words, duration):
         if (
             not groups
             or groups[-1][-1]["line"] != w["line"]
-            or a - last_end > 0.6
-            or sum(len(x["word"]) + 1 for x in groups[-1]) + len(word) > 26
+            or (
+                max_lyric_chars is not None
+                and (
+                    a - last_end > 0.6
+                    or sum(len(x["word"]) + 1 for x in groups[-1]) + len(word) > max_lyric_chars
+                )
+            )
         ):
             groups.append([])
         groups[-1].append(w)
@@ -350,7 +358,45 @@ def save(file, data):
     file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def code_profile(value):
+    catalog = json.loads((ROOT / "assets/languages.json").read_text(encoding="utf-8"))
+    name = value.strip().casefold()
+    for key, profile in catalog["languages"].items():
+        if name in {key, profile["name"].casefold(), *profile["aliases"]}:
+            return key, profile
+    raise ValueError(f"Bahasa kode '{value}' tidak dikenal. Pilih dari katalog bahasa.")
+
+
+def code_literal(word, escape):
+    if escape == "shell":
+        return word.replace("'", "'\"'\"'")
+    if escape == "single-double":
+        return word.replace("'", "''")
+    text = word.replace("\\", "\\\\")
+    if escape in {"single-slash", "single-dollar"}:
+        text = text.replace("'", "\\'")
+    else:
+        text = text.replace('"', '\\"')
+    if escape in {"dollar", "single-dollar"}:
+        return text.replace("$", "\\$")
+    if escape == "hash":
+        return text.replace("#{", "\\#{")
+    return text
+
+
+def script_json(value):
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+
+
 def build(out, info, words):
+    preset = info.get("preset", "december" if info.get("code_language") else "macro")
+    dashboard_outro = preset == "macro-outro"
+    uses_dashboard = dashboard_outro or preset == "dashboard"
+    max_chars = 26
+    if preset == "december-closeup":
+        max_chars = None
+    elif preset in {"december", "macro-outro"}:
+        max_chars = 16
     song = dict(
         title=info["title"],
         artist=info["artist"],
@@ -358,19 +404,51 @@ def build(out, info, words):
         duration=info["duration"],
         audio="clip.m4a",
         offset=0,
-        cues=make_cues(words, info["duration"]),
+        cues=make_cues(words, info["duration"], max_chars),
     )
-    preset = info.get("preset", "macro")
-    filename = "macro.html" if preset == "macro" else "panggung.html"
-    stage = (ROOT / "assets" / filename).read_text(encoding="utf-8")
-    payload = json.dumps(song, ensure_ascii=False).replace("<", "\\u003c")
-    if preset == "macro":
+    templates = {
+        "macro": "macro.html", "macro-outro": "macro.html",
+        "classic": "panggung.html", "dashboard": "dashboard.html", "december": "december.html",
+        "december-closeup": "december.html",
+    }
+    if uses_dashboard or (preset in DECEMBER_PRESETS and info.get("code_language")):
+        language, profile = code_profile(info.get("code_language", "typescript"))
+        song.update(file=profile["file"], codeLanguage=language, codeProfile=profile)
+        for cue in song["cues"]:
+            cue["words"] = [
+                {**word, "display": code_literal(word["word"], profile["escape"])}
+                for word in cue["words"]
+            ]
+    if dashboard_outro:
+        seconds = min(2.25, info["duration"] * .35)
+        song["dashboardOutro"] = {
+            "at": info["duration"] - seconds,
+            "transition": min(.72, seconds * .44),
+        }
+        song["fps"] = 60
+    if preset in DECEMBER_PRESETS:
+        song.update(fps=60, silent=True)
+    assets = ROOT / "assets"
+    stage = (assets / templates[preset]).read_text(encoding="utf-8")
+    payload = "const song = " + script_json(song) + ";"
+    if preset != "classic":
         shutil.copytree(ROOT / "assets/fonts", out / "fonts", dirs_exist_ok=True)
-        stage = stage.replace("/* SONG_DATA */", "const song = " + payload + ";")
+        stage = stage.replace("/* SONG_DATA */", payload)
+        if preset in DECEMBER_PRESETS:
+            stage = stage.replace("/* TIMELINE_DATA */", "const timeline = " + script_json(timeline_for(song, closeup=preset == "december-closeup")) + ";")
+        if uses_dashboard:
+            for name in ("dashboard.css", "dashboard.js"):
+                shutil.copy2(assets / name, out / name)
+        if dashboard_outro:
+            dashboard = (assets / "dashboard-outro.html").read_text(encoding="utf-8")
+            dashboard = dashboard.replace("/* SONG_DATA */", payload)
+            setup = (assets / "dashboard-outro.js").read_text(encoding="utf-8")
+            setup = setup.replace("/* DASHBOARD_HTML */ ''", script_json(dashboard))
+            stage = stage.replace("/* OUTRO_SETUP */", setup)
     else:
         a = stage.index("const song = ")
         b = stage.index("document.title", a)
-        stage = stage[:a] + "const song = " + payload + ";\n" + stage[b:]
+        stage = stage[:a] + payload + "\n" + stage[b:]
     (out / "index.html").write_text(stage, encoding="utf-8")
     print(
         f"HTML siap: {out / 'index.html'} ({len(words)} kata, {info['duration']} detik)"
@@ -380,7 +458,8 @@ def build(out, info, words):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("query", nargs="?", help="Judul atau link track Spotify")
-    parser.add_argument("--preset", choices=("macro", "classic"), help="Gaya editor (default macro)")
+    parser.add_argument("--preset", choices=("december", "december-closeup", "macro", "classic", "dashboard", "macro-outro"), help="Gaya editor (default macro)")
+    parser.add_argument("--code-language", help="Bahasa kode untuk december, december-closeup, dashboard, atau macro-outro")
     parser.add_argument("--artist", default="")
     parser.add_argument("--country", default="ID")
     parser.add_argument("--duration", type=float, default=30)
@@ -405,6 +484,14 @@ def main():
         help="Cocokkan kembali transcript.json dan lyrics.txt tanpa mengunduh ulang",
     )
     args = parser.parse_args()
+    selected_language = None
+    if args.code_language:
+        if args.preset and args.preset not in CODE_PRESETS:
+            parser.error("--code-language memakai preset december, december-closeup, dashboard, atau macro-outro")
+        try:
+            selected_language, _ = code_profile(args.code_language)
+        except ValueError as error:
+            parser.error(str(error))
     out = args.out
     if args.reviewed or args.realign:
         info = json.loads((out / "source.json").read_text(encoding="utf-8"))
@@ -420,6 +507,10 @@ def main():
         )
         if args.preset:
             info["preset"] = args.preset
+        if selected_language:
+            if info.get("preset") not in CODE_PRESETS:
+                info["preset"] = "december"
+            info["code_language"] = selected_language
         info.setdefault("preset", "classic")
         build(out, info, words)
         save(out / "source.json", info)
@@ -525,13 +616,15 @@ def main():
     info = dict(
         title=track["trackName"],
         artist=track["artistName"],
-        preset=args.preset or "macro",
+        preset=args.preset or ("december" if selected_language else "macro"),
         release=track["trackViewUrl"],
         source=source_url,
         start=args.start,
         duration=args.duration,
         explicitness=track.get("trackExplicitness"),
     )
+    if selected_language:
+        info["code_language"] = selected_language
     save(out / "source.json", info)
     pcm = subprocess.check_output(
         [

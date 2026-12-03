@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tipografi Coding</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body class="outro">
+<main id="dashboard">
+  <header class="titlebar">
+    <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="workspace-title"><strong id="song-title"></strong></div>
+    <span class="window-meta" id="song-artist"></span>
+  </header>
+
+  <aside class="sidebar">
+    <h2>Testing</h2>
+    <div class="file-tree"><span class="kind-icon" id="tree-icon"></span><span id="tree-file"></span></div>
+    <div class="tree-results"></div>
+  </aside>
+
+  <section class="editor">
+    <div class="tabbar">
+      <div class="tab chosen"><span class="kind-icon" id="tab-icon"></span><span id="tab-file"></span></div>
+      <div class="tab dim">cue.json</div>
+    </div>
+    <div class="breadcrumb"><span>src</span><span aria-hidden="true">/</span><span id="crumb-file"></span></div>
+    <div class="editor-viewport">
+      <div id="editor-track"></div>
+      <aside class="minimap" aria-hidden="true"><canvas id="minimap" width="32" height="400"></canvas></aside>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-tabs"><span class="panel-selected">Hasil Cue</span><span id="event-time"></span></div>
+    <div class="panel-columns">
+      <div class="log">
+        <span id="event-count"></span>
+        <div class="cue-progress" aria-hidden="true"><i id="cue-progress"></i></div>
+        <strong id="event-text"></strong>
+      </div>
+      <div class="result-list"></div>
+    </div>
+  </section>
+  <footer class="status"><span id="status-time"></span><span id="status-line"></span><span id="status-language"></span></footer>
+</main>
+<script>/* SONG_DATA */</script>
+<script src="dashboard.js"></script>
+</body>
+</html>

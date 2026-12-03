@@ -1,0 +1,10 @@
+[
+  {"word": "Lampu", "start": 0.50, "end": 0.98, "line": 0},
+  {"word": "kota", "start": 1.02, "end": 1.42, "line": 0},
+  {"word": "mulai", "start": 1.54, "end": 1.99, "line": 0},
+  {"word": "menyala", "start": 2.04, "end": 2.89, "line": 0},
+  {"word": "Ku", "start": 3.23, "end": 3.43, "line": 1},
+  {"word": "pulang", "start": 3.45, "end": 4.06, "line": 1},
+  {"word": "membawa", "start": 4.16, "end": 4.85, "line": 1},
+  {"word": "cerita", "start": 4.96, "end": 5.62, "line": 1}
+]

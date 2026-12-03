@@ -1,0 +1,284 @@
+{
+  "source": "Katalog-26-Bahasa-Pemrograman.md",
+  "languages": {
+    "python": {
+      "name": "Python",
+      "aliases": [
+        "py"
+      ],
+      "file": "main.py",
+      "example": "from dataclasses import dataclass\n\n@dataclass(frozen=True)\nclass Order:\n    quantity: int\n    unit_price: int\n    paid: bool\n\ndef total_paid(orders: list[Order]) -> int:\n    return sum(o.quantity * o.unit_price for o in orders if o.paid)\n\nif __name__ == \"__main__\":\n    orders = [Order(2, 12500, True), Order(3, 9000, False), Order(1, 7500, True)]\n    for case in [orders, orders[1:2], []]:\n        print(total_paid(case))",
+      "prefix": "print(\"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "javascript": {
+      "name": "JavaScript",
+      "aliases": [
+        "js",
+        "node"
+      ],
+      "file": "main.js",
+      "example": "function totalPaid(orders) {\n  return orders.reduce(\n    (total, { quantity, unitPrice, paid }) => paid ? total + quantity * unitPrice : total,\n    0,\n  );\n}\n\nconst orders = [\n  { quantity: 2, unitPrice: 12500, paid: true },\n  { quantity: 3, unitPrice: 9000, paid: false },\n  { quantity: 1, unitPrice: 7500, paid: true },\n];\nfor (const sample of [orders, [orders[1]], []]) console.log(totalPaid(sample));",
+      "prefix": "console.log(\"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "typescript": {
+      "name": "TypeScript",
+      "aliases": [
+        "ts"
+      ],
+      "file": "main.ts",
+      "example": "type Order = Readonly<{ quantity: number; unitPrice: number; paid: boolean }>;\n\nfunction totalPaid(orders: readonly Order[]): number {\n  return orders.reduce(\n    (total, { quantity, unitPrice, paid }) => paid ? total + quantity * unitPrice : total,\n    0,\n  );\n}\n\nconst orders: readonly Order[] = [\n  { quantity: 2, unitPrice: 12500, paid: true },\n  { quantity: 3, unitPrice: 9000, paid: false },\n  { quantity: 1, unitPrice: 7500, paid: true },\n];\nfor (const sample of [orders, [orders[1]], []]) console.log(totalPaid(sample));",
+      "prefix": "console.log(\"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "java": {
+      "name": "Java",
+      "aliases": [],
+      "file": "Main.java",
+      "example": "import java.util.List;\n\nclass Main {\n    record Order(int quantity, int unitPrice, boolean paid) {}\n\n    static long totalPaid(List<Order> orders) {\n        return orders.stream().filter(Order::paid)\n            .mapToLong(o -> (long) o.quantity() * o.unitPrice())\n            .sum();\n    }\n\n    public static void main(String[] args) {\n        var orders = List.of(new Order(2, 12500, true),\n            new Order(3, 9000, false), new Order(1, 7500, true));\n        for (var sample : List.<List<Order>>of(orders, List.of(orders.get(1)), List.of())) {\n            System.out.println(totalPaid(sample));\n        }\n    }\n}",
+      "prefix": "System.out.println(\"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "kotlin": {
+      "name": "Kotlin",
+      "aliases": [
+        "kt"
+      ],
+      "file": "Main.kt",
+      "example": "data class Order(val quantity: Int, val unitPrice: Int, val paid: Boolean)\n\nfun totalPaid(orders: List<Order>): Long = orders.asSequence()\n    .filter { it.paid }\n    .sumOf { it.quantity.toLong() * it.unitPrice }\n\nfun main() {\n    val orders = listOf(Order(2, 12500, true), Order(3, 9000, false), Order(1, 7500, true))\n    for (sample in listOf(orders, listOf(orders[1]), emptyList())) {\n        println(totalPaid(sample))\n    }\n}",
+      "prefix": "println(\"",
+      "suffix": "\")",
+      "escape": "dollar"
+    },
+    "csharp": {
+      "name": "C#",
+      "aliases": [
+        "c#",
+        "cs",
+        "c-sharp"
+      ],
+      "file": "Program.cs",
+      "example": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nstatic long TotalPaid(IEnumerable<Order> orders) =>\n    orders.Where(o => o.Paid).Sum(o => (long)o.Quantity * o.UnitPrice);\n\nOrder[] orders = { new(2, 12500, true), new(3, 9000, false), new(1, 7500, true) };\nforeach (var sample in new[] { orders, new[] { orders[1] }, Array.Empty<Order>() })\n    Console.WriteLine(TotalPaid(sample));\n\npublic readonly record struct Order(int Quantity, int UnitPrice, bool Paid);",
+      "prefix": "Console.WriteLine(\"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "go": {
+      "name": "Go",
+      "aliases": [
+        "golang"
+      ],
+      "file": "main.go",
+      "example": "package main\n\nimport \"fmt\"\n\ntype Order struct {\n\tQuantity, UnitPrice int64\n\tPaid                bool\n}\n\nfunc totalPaid(orders []Order) int64 {\n\tvar total int64\n\tfor _, o := range orders {\n\t\tif o.Paid {\n\t\t\ttotal += o.Quantity * o.UnitPrice\n\t\t}\n\t}\n\treturn total\n}\n\nfunc main() {\n\torders := []Order{{2, 12500, true}, {3, 9000, false}, {1, 7500, true}}\n\tfor _, sample := range [][]Order{orders, orders[1:2], nil} {\n\t\tfmt.Println(totalPaid(sample))\n\t}\n}",
+      "prefix": "fmt.Println(\"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "rust": {
+      "name": "Rust",
+      "aliases": [
+        "rs"
+      ],
+      "file": "main.rs",
+      "example": "struct Order {\n    quantity: i64,\n    unit_price: i64,\n    paid: bool,\n}\n\nfn total_paid(orders: &[Order]) -> i64 {\n    orders.iter().filter(|o| o.paid).map(|o| o.quantity * o.unit_price).sum()\n}\n\nfn main() {\n    let orders = [\n        Order { quantity: 2, unit_price: 12500, paid: true },\n        Order { quantity: 3, unit_price: 9000, paid: false },\n        Order { quantity: 1, unit_price: 7500, paid: true },\n    ];\n    for sample in [&orders[..], &orders[1..2], &orders[..0]] {\n        println!(\"{}\", total_paid(sample));\n    }\n}",
+      "prefix": "println!(\"{}\", \"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "c": {
+      "name": "C",
+      "aliases": [],
+      "file": "main.c",
+      "example": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdio.h>\n\ntypedef struct {\n    long long quantity, unit_price;\n    bool paid;\n} Order;\n\nlong long total_paid(const Order *orders, size_t count) {\n    long long total = 0;\n    for (size_t i = 0; i < count; ++i) {\n        if (orders[i].paid) total += orders[i].quantity * orders[i].unit_price;\n    }\n    return total;\n}\n\nint main(void) {\n    const Order orders[] = {{2, 12500, true}, {3, 9000, false}, {1, 7500, true}};\n    printf(\"%lld\\n%lld\\n%lld\\n\", total_paid(orders, 3), total_paid(orders + 1, 1),\n           total_paid(NULL, 0));\n}",
+      "prefix": "puts(\"",
+      "suffix": "\");",
+      "escape": "double"
+    },
+    "cpp": {
+      "name": "C++",
+      "aliases": [
+        "c++",
+        "c-plus-plus"
+      ],
+      "file": "main.cpp",
+      "example": "#include <array>\n#include <iostream>\n#include <span>\n\nstruct Order {\n    long long quantity, unit_price;\n    bool paid;\n};\n\nlong long total_paid(std::span<const Order> orders) {\n    long long total = 0;\n    for (const auto& o : orders) {\n        if (o.paid) total += o.quantity * o.unit_price;\n    }\n    return total;\n}\n\nint main() {\n    const std::array orders{Order{2, 12500, true}, Order{3, 9000, false},\n                            Order{1, 7500, true}};\n    const std::span<const Order> view{orders};\n    std::cout << total_paid(view) << '\\n' << total_paid(view.subspan(1, 1))\n              << '\\n' << total_paid({}) << '\\n';\n}",
+      "prefix": "std::cout << \"",
+      "suffix": "\" << '\\n';",
+      "escape": "double"
+    },
+    "ruby": {
+      "name": "Ruby",
+      "aliases": [
+        "rb"
+      ],
+      "file": "main.rb",
+      "example": "Order = Data.define(:quantity, :unit_price, :paid)\n\ndef total_paid(orders)\n  orders.sum { |o| o.paid ? o.quantity * o.unit_price : 0 }\nend\n\norders = [Order.new(2, 12500, true), Order.new(3, 9000, false), Order.new(1, 7500, true)]\n[orders, [orders[1]], []].each { |sample| puts total_paid(sample) }",
+      "prefix": "puts \"",
+      "suffix": "\"",
+      "escape": "hash"
+    },
+    "php": {
+      "name": "PHP",
+      "aliases": [],
+      "file": "main.php",
+      "example": "<?php\ndeclare(strict_types=1);\n\nfinal readonly class Order {\n    public function __construct(\n        public int $quantity,\n        public int $unitPrice,\n        public bool $paid,\n    ) {}\n}\n\n/** @param list<Order> $orders */\nfunction totalPaid(array $orders): int {\n    $total = 0;\n    foreach ($orders as $order) {\n        if ($order->paid) $total += $order->quantity * $order->unitPrice;\n    }\n    return $total;\n}\n\n$orders = [new Order(2, 12500, true), new Order(3, 9000, false), new Order(1, 7500, true)];\nforeach ([$orders, [$orders[1]], []] as $sample) echo totalPaid($sample), PHP_EOL;",
+      "prefix": "echo '",
+      "suffix": "', PHP_EOL;",
+      "escape": "single-slash"
+    },
+    "swift": {
+      "name": "Swift",
+      "aliases": [],
+      "file": "main.swift",
+      "example": "struct Order {\n    let quantity: Int64\n    let unitPrice: Int64\n    let paid: Bool\n}\n\nfunc totalPaid(_ orders: [Order]) -> Int64 {\n    var total: Int64 = 0\n    for order in orders where order.paid {\n        total += order.quantity * order.unitPrice\n    }\n    return total\n}\n\nlet orders = [Order(quantity: 2, unitPrice: 12500, paid: true),\n              Order(quantity: 3, unitPrice: 9000, paid: false),\n              Order(quantity: 1, unitPrice: 7500, paid: true)]\nfor sample in [orders, [orders[1]], []] { print(totalPaid(sample)) }",
+      "prefix": "print(\"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "dart": {
+      "name": "Dart",
+      "aliases": [],
+      "file": "main.dart",
+      "example": "class Order {\n  final int quantity, unitPrice;\n  final bool paid;\n  const Order(this.quantity, this.unitPrice, this.paid);\n}\n\nint totalPaid(Iterable<Order> orders) => orders\n    .where((o) => o.paid)\n    .fold<int>(0, (total, o) => total + o.quantity * o.unitPrice);\n\nvoid main() {\n  const orders = [Order(2, 12500, true), Order(3, 9000, false), Order(1, 7500, true)];\n  for (final sample in <List<Order>>[orders, [orders[1]], []]) {\n    print(totalPaid(sample));\n  }\n}",
+      "prefix": "print('",
+      "suffix": "');",
+      "escape": "single-dollar"
+    },
+    "lua": {
+      "name": "Lua",
+      "aliases": [],
+      "file": "main.lua",
+      "example": "local function total_paid(orders)\n    local total = 0\n    for _, order in ipairs(orders) do\n        if order.paid then\n            total = total + order.quantity * order.unit_price\n        end\n    end\n    return total\nend\n\nlocal orders = {\n    {quantity = 2, unit_price = 12500, paid = true},\n    {quantity = 3, unit_price = 9000, paid = false},\n    {quantity = 1, unit_price = 7500, paid = true}\n}\nfor _, sample in ipairs({orders, {orders[2]}, {}}) do\n    print(total_paid(sample))\nend",
+      "prefix": "print(\"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "r": {
+      "name": "R",
+      "aliases": [],
+      "file": "main.R",
+      "example": "total_paid <- function(orders) {\n  paid <- orders$paid\n  sum(as.double(orders$quantity[paid]) * orders$unit_price[paid])\n}\n\norders <- data.frame(\n  quantity = c(2L, 3L, 1L),\n  unit_price = c(12500L, 9000L, 7500L),\n  paid = c(TRUE, FALSE, TRUE)\n)\nfor (sample in list(orders, orders[2L, , drop = FALSE], orders[0L, , drop = FALSE])) {\n  cat(total_paid(sample), \"\\n\", sep = \"\")\n}",
+      "prefix": "cat(\"",
+      "suffix": "\", \"\\n\")",
+      "escape": "double"
+    },
+    "julia": {
+      "name": "Julia",
+      "aliases": [
+        "jl"
+      ],
+      "file": "main.jl",
+      "example": "struct Order\n    quantity::Int64\n    unit_price::Int64\n    paid::Bool\nend\n\ntotal_paid(orders) = sum((o.quantity * o.unit_price for o in orders if o.paid); init=Int64(0))\n\norders = [Order(2, 12500, true), Order(3, 9000, false), Order(1, 7500, true)]\nfor sample in (orders, orders[2:2], Order[])\n    println(total_paid(sample))\nend",
+      "prefix": "println(\"",
+      "suffix": "\")",
+      "escape": "dollar"
+    },
+    "scala": {
+      "name": "Scala",
+      "aliases": [],
+      "file": "Main.scala",
+      "example": "case class Order(quantity: Int, unitPrice: Int, paid: Boolean)\n\ndef totalPaid(orders: List[Order]): Long =\n  orders.iterator.filter(_.paid).map(o => o.quantity.toLong * o.unitPrice).sum\n\n@main def runOrders(): Unit =\n  val orders = List(Order(2, 12500, true), Order(3, 9000, false), Order(1, 7500, true))\n  for sample <- List(orders, List(orders(1)), Nil) do\n    println(totalPaid(sample))",
+      "prefix": "println(\"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "elixir": {
+      "name": "Elixir",
+      "aliases": [
+        "ex"
+      ],
+      "file": "main.exs",
+      "example": "defmodule Orders do\n  def total_paid(orders) do\n    Enum.reduce(orders, 0, fn\n      %{paid: true, quantity: qty, unit_price: price}, total -> total + qty * price\n      %{paid: false}, total -> total\n    end)\n  end\nend\n\norders = [\n  %{quantity: 2, unit_price: 12500, paid: true},\n  %{quantity: 3, unit_price: 9000, paid: false},\n  %{quantity: 1, unit_price: 7500, paid: true}\n]\nEnum.each([orders, [Enum.at(orders, 1)], []], fn sample ->\n  IO.puts(Orders.total_paid(sample))\nend)",
+      "prefix": "IO.puts(\"",
+      "suffix": "\")",
+      "escape": "hash"
+    },
+    "erlang": {
+      "name": "Erlang",
+      "aliases": [
+        "erl"
+      ],
+      "file": "orders.erl",
+      "example": "-module(orders).\n-export([main/0, total_paid/1]).\n-record(order, {quantity, unit_price, paid}).\n\ntotal_paid(Orders) -> lists:foldl(fun add_paid/2, 0, Orders).\n\nadd_paid(#order{paid = true, quantity = Qty, unit_price = Price}, Acc) ->\n    Acc + Qty * Price;\nadd_paid(#order{paid = false}, Acc) ->\n    Acc.\n\nmain() ->\n    Orders = [#order{quantity = 2, unit_price = 12500, paid = true},\n              #order{quantity = 3, unit_price = 9000, paid = false},\n              #order{quantity = 1, unit_price = 7500, paid = true}],\n    lists:foreach(fun(Sample) -> io:format(\"~B~n\", [total_paid(Sample)]) end,\n                  [Orders, [lists:nth(2, Orders)], []]).",
+      "prefix": "io:format(\"~ts~n\", [<<\"",
+      "suffix": "\"/utf8>>]),",
+      "escape": "double"
+    },
+    "haskell": {
+      "name": "Haskell",
+      "aliases": [
+        "hs"
+      ],
+      "file": "Main.hs",
+      "example": "import Data.List (foldl')\n\ndata Order = Order { quantity :: Integer, unitPrice :: Integer, paid :: Bool }\n\ntotalPaid :: [Order] -> Integer\ntotalPaid = foldl' addPaid 0\n  where\n    addPaid total o\n      | paid o = total + quantity o * unitPrice o\n      | otherwise = total\n\nmain :: IO ()\nmain = do\n  let unpaid = Order 3 9000 False\n      orders = [Order 2 12500 True, unpaid, Order 1 7500 True]\n  mapM_ (print . totalPaid) [orders, [unpaid], []]",
+      "prefix": "putStrLn \"",
+      "suffix": "\"",
+      "escape": "double"
+    },
+    "clojure": {
+      "name": "Clojure",
+      "aliases": [
+        "clj"
+      ],
+      "file": "main.clj",
+      "example": "(defn total-paid [orders]\n  (transduce (comp (filter :paid)\n                   (map (fn [{:keys [quantity unit-price]}] (* quantity unit-price))))\n             + 0 orders))\n\n(def orders\n  [{:quantity 2 :unit-price 12500 :paid true}\n   {:quantity 3 :unit-price 9000 :paid false}\n   {:quantity 1 :unit-price 7500 :paid true}])\n\n(doseq [sample [orders [(nth orders 1)] []]]\n  (println (total-paid sample)))",
+      "prefix": "(println \"",
+      "suffix": "\")",
+      "escape": "double"
+    },
+    "fsharp": {
+      "name": "F#",
+      "aliases": [
+        "f#",
+        "fs",
+        "f-sharp"
+      ],
+      "file": "main.fsx",
+      "example": "type Order = { Quantity: int64; UnitPrice: int64; Paid: bool }\n\nlet totalPaid (orders: Order list) =\n    orders |> List.sumBy (fun o -> if o.Paid then o.Quantity * o.UnitPrice else 0L)\n\nlet paid1 = { Quantity = 2L; UnitPrice = 12500L; Paid = true }\nlet unpaid = { Quantity = 3L; UnitPrice = 9000L; Paid = false }\nlet paid2 = { Quantity = 1L; UnitPrice = 7500L; Paid = true }\n\nfor sample in [[paid1; unpaid; paid2]; [unpaid]; []] do\n    printfn \"%d\" (totalPaid sample)",
+      "prefix": "printfn \"%s\" \"",
+      "suffix": "\"",
+      "escape": "double"
+    },
+    "bash": {
+      "name": "Bash",
+      "aliases": [
+        "sh"
+      ],
+      "file": "main.sh",
+      "example": "#!/usr/bin/env bash\nset -euo pipefail\n\ntotal_paid() {\n    local total=0 quantity price paid\n    while read -r quantity price paid; do\n        if [[ $paid == yes ]]; then\n            total=$((total + quantity * price))\n        fi\n    done\n    printf '%d\\n' \"$total\"\n}\n\ntotal_paid <<'EOF'\n2 12500 yes\n3 9000 no\n1 7500 yes\nEOF\nprintf '%s\\n' '3 9000 no' | total_paid\ntotal_paid < /dev/null",
+      "prefix": "printf '%s\\n' '",
+      "suffix": "'",
+      "escape": "shell"
+    },
+    "powershell": {
+      "name": "PowerShell",
+      "aliases": [
+        "ps",
+        "ps1",
+        "pwsh"
+      ],
+      "file": "main.ps1",
+      "example": "function Get-PaidTotal {\n    param([object[]]$Orders)\n    [long]$total = 0\n    foreach ($order in $Orders) {\n        if ($order.Paid) {\n            $total += [long]$order.Quantity * $order.UnitPrice\n        }\n    }\n    $total\n}\n\n$orders = @(\n    [pscustomobject]@{ Quantity = 2; UnitPrice = 12500; Paid = $true }\n    [pscustomobject]@{ Quantity = 3; UnitPrice = 9000; Paid = $false }\n    [pscustomobject]@{ Quantity = 1; UnitPrice = 7500; Paid = $true }\n)\nGet-PaidTotal -Orders $orders\nGet-PaidTotal -Orders @($orders[1])\nGet-PaidTotal -Orders @()",
+      "prefix": "Write-Output '",
+      "suffix": "'",
+      "escape": "single-double"
+    },
+    "sqlite": {
+      "name": "SQL (SQLite)",
+      "aliases": [
+        "sql",
+        "sql (sqlite)"
+      ],
+      "file": "main.sql",
+      "example": "WITH samples(sample_id) AS (VALUES (1), (2), (3)),\norders(sample_id, quantity, unit_price, paid) AS (\n    VALUES (1, 2, 12500, 1), (1, 3, 9000, 0), (1, 1, 7500, 1),\n           (2, 3, 9000, 0)\n)\nSELECT COALESCE(SUM(o.quantity * o.unit_price), 0) AS paid_total\nFROM samples AS s\nLEFT JOIN orders AS o ON o.sample_id = s.sample_id AND o.paid = 1\nGROUP BY s.sample_id\nORDER BY s.sample_id;",
+      "prefix": "SELECT '",
+      "suffix": "' AS lyric;",
+      "escape": "single-double"
+    }
+  }
+}

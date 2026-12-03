@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lyric Code Video Renderer</title>
+<style>
+  @font-face {
+    font-family: 'JetBrains Mono Local';
+    src: url('fonts/JetBrainsMono-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono Local';
+    src: url('fonts/JetBrainsMono-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+  }
+
+  :root {
+    --w: 576px;
+    --h: 1024px;
+    --s: 1;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: var(--w);
+    height: var(--h);
+    background: #000000;
+    overflow: hidden;
+    font-family: 'JetBrains Mono Local', 'Consolas', monospace;
+    font-variant-ligatures: normal;
+    -webkit-font-smoothing: antialiased;
+    color: #d4dce8;
+  }
+
+  .viewport {
+    position: relative;
+    width: var(--w);
+    height: var(--h);
+    background: #000000;
+    perspective: calc(880px * var(--s));
+    overflow: hidden;
+  }
+
+  .stage-fade {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+  }
+
+  .camera {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(1500px * var(--s));
+    transform-origin: 0 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  /* Dynamic volumetric light halo following the active caret */
+  .caret-light {
+    position: absolute;
+    width: calc(440px * var(--s));
+    height: calc(260px * var(--s));
+    margin-left: calc(-220px * var(--s));
+    margin-top: calc(-130px * var(--s));
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(120, 215, 255, 0.24) 0%, rgba(70, 155, 235, 0.09) 42%, rgba(0, 0, 0, 0) 74%);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    z-index: 0;
+    transition: none;
+  }
+
+  .caret-light.err-light {
+    background: radial-gradient(ellipse at center, rgba(255, 70, 95, 0.28) 0%, rgba(220, 40, 65, 0.11) 42%, rgba(0, 0, 0, 0) 74%);
+  }
+
+  .ide-chrome {
+    position: relative;
+    z-index: 2;
+    margin-bottom: calc(18px * var(--s));
+    padding-left: calc(20px * var(--s));
+    filter: blur(calc(1.05px * var(--s)));
+    opacity: 0.74;
+  }
+
+  .tabs {
+    display: flex;
+    align-items: center;
+    gap: calc(12px * var(--s));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: calc(6px * var(--s));
+    font-size: calc(15px * var(--s));
+  }
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(8px * var(--s));
+    padding: calc(4px * var(--s)) calc(12px * var(--s));
+    background: rgba(24, 30, 38, 0.78);
+    border-top: 2px solid #c92b39;
+    border-radius: calc(3px * var(--s)) calc(3px * var(--s)) 0 0;
+    color: #cfd8e3;
+  }
+
+  .tab .dot {
+    width: calc(7px * var(--s));
+    height: calc(7px * var(--s));
+    border-radius: 50%;
+    background: #e5c07b;
+    box-shadow: 0 0 calc(8px * var(--s)) #e5c07b;
+  }
+
+  .tab-inactive {
+    color: rgba(160, 174, 192, 0.45);
+    font-size: calc(14px * var(--s));
+  }
+
+  .breadcrumbs {
+    margin-top: calc(7px * var(--s));
+    font-size: calc(13px * var(--s));
+    color: rgba(155, 170, 188, 0.65);
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: calc(7px * var(--s));
+  }
+
+  .bc-proj { color: #7c74e8; font-weight: 600; }
+  .bc-fn { color: #eab308; }
+
+  .editor-lines {
+    position: relative;
+    z-index: 2;
+    padding-left: calc(20px * var(--s));
+  }
+
+  .code-line-wrap {
+    position: relative;
+    height: calc(60px * var(--s));
+    display: flex;
+    align-items: center;
+    white-space: pre;
+    font-size: calc(35px * var(--s));
+    font-weight: 600;
+    line-height: 1.7;
+    letter-spacing: -0.01em;
+    transform-origin: left center;
+    overflow: visible;
+  }
+
+  .code-line-wrap.active {
+    background: linear-gradient(90deg, rgba(110, 170, 235, 0.02) 0%, rgba(135, 200, 255, 0.11) 28%, rgba(135, 200, 255, 0.08) 85%, rgba(110, 170, 235, 0.01) 100%);
+    border-top: 1px solid rgba(170, 220, 255, 0.09);
+    border-bottom: 1px solid rgba(170, 220, 255, 0.07);
+    box-shadow: 0 0 calc(26px * var(--s)) rgba(100, 185, 255, 0.08);
+  }
+
+  .line-content {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    z-index: 3;
+  }
+
+  /* Optical neon phosphor bloom layer behind crisp characters */
+  .line-bloom {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    filter: blur(calc(8.5px * var(--s)));
+    opacity: 0.25;
+    pointer-events: none;
+    z-index: 2;
+    mix-blend-mode: screen;
+  }
+
+  .code-line-wrap.active .line-bloom {
+    opacity: 0.72;
+  }
+
+  .line-reflection {
+    position: absolute;
+    left: 0;
+    top: calc(56px * var(--s));
+    display: inline-flex;
+    align-items: center;
+    transform: scaleY(-0.78);
+    transform-origin: top center;
+    opacity: 0;
+    filter: blur(calc(1.35px * var(--s)));
+    pointer-events: none;
+    z-index: 1;
+    -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.24) 55%, rgba(0,0,0,0) 100%);
+    mask-image: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.24) 55%, rgba(0,0,0,0) 100%);
+  }
+
+  .code-line-wrap.active .line-reflection {
+    opacity: 0.24;
+  }
+
+  /* Syntax colors with stronger phosphor bloom */
+  .tok { display: inline; position: relative; }
+  .tok-kw     { color: #bc74f0; text-shadow: 0 0 calc(11px * var(--s)) rgba(188, 116, 240, 0.55); }
+  .tok-fn     { color: #24e5c4; text-shadow: 0 0 calc(11px * var(--s)) rgba(36, 229, 196, 0.52); }
+  .tok-type   { color: #26d8bc; text-shadow: 0 0 calc(11px * var(--s)) rgba(38, 216, 188, 0.52); }
+  .tok-var    { color: #f2981e; text-shadow: 0 0 calc(11px * var(--s)) rgba(242, 152, 30, 0.52); }
+  .tok-gold   { color: #f2be16; text-shadow: 0 0 calc(10px * var(--s)) rgba(242, 190, 22, 0.48); }
+  .tok-punct  { color: #8880f2; text-shadow: 0 0 calc(10px * var(--s)) rgba(136, 128, 242, 0.48); }
+  .tok-op     { color: #ec529a; text-shadow: 0 0 calc(11px * var(--s)) rgba(236, 82, 154, 0.55); }
+  .tok-str    { color: #2ec6e4; text-shadow: 0 0 calc(11px * var(--s)) rgba(46, 198, 228, 0.52); }
+  .tok-err    { color: #f03044; text-shadow: 0 0 calc(14px * var(--s)) rgba(240, 48, 68, 0.72); }
+  .tok-comment{ color: #677482; }
+  .tok-plain  { color: #dce4f0; }
+
+  .char-lead {
+    display: inline-block;
+    text-shadow: 0 0 calc(10px * var(--s)) #ffffff, 0 0 calc(20px * var(--s)) currentColor;
+  }
+
+  .tok-squiggle {
+    padding-bottom: calc(2px * var(--s));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='5' viewBox='0 0 12 5'%3E%3Cpath d='M0 3.5 Q 3 0.5, 6 3.5 T 12 3.5' fill='none' stroke='%23f03044' stroke-width='1.55'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: left bottom;
+    background-size: calc(12px * var(--s)) calc(5px * var(--s));
+  }
+
+  .tok-selected {
+    background: rgba(38, 108, 144, 0.68);
+    border-radius: calc(3px * var(--s));
+    box-shadow: 0 0 calc(14px * var(--s)) rgba(56, 158, 210, 0.45);
+  }
+
+  .inlay-hint {
+    display: inline-block;
+    margin-left: calc(14px * var(--s));
+    padding: calc(2px * var(--s)) calc(8px * var(--s));
+    font-size: calc(18px * var(--s));
+    font-weight: 400;
+    color: rgba(175, 192, 212, 0.68);
+    background: rgba(120, 145, 175, 0.16);
+    border-radius: calc(4px * var(--s));
+    vertical-align: middle;
+  }
+
+  .caret {
+    display: inline-block;
+    width: calc(3.4px * var(--s));
+    height: calc(39px * var(--s));
+    margin-left: calc(1px * var(--s));
+    border-radius: calc(1.7px * var(--s));
+    background: #ffffff;
+    box-shadow:
+      0 0 calc(5px * var(--s)) #ffffff,
+      0 0 calc(14px * var(--s)) rgba(160, 235, 255, 0.95),
+      0 0 calc(28px * var(--s)) rgba(90, 200, 255, 0.65);
+    vertical-align: middle;
+  }
+
+  .caret.err-caret {
+    background: #ff5566;
+    box-shadow:
+      0 0 calc(6px * var(--s)) #ff909a,
+      0 0 calc(16px * var(--s)) rgba(255, 65, 85, 0.95),
+      0 0 calc(30px * var(--s)) rgba(255, 45, 70, 0.7);
+  }
+
+  .autocomplete-popup {
+    position: absolute;
+    left: 0;
+    top: calc(54px * var(--s));
+    min-width: calc(210px * var(--s));
+    background: rgba(16, 20, 28, 0.92);
+    border: 1px solid rgba(110, 145, 190, 0.28);
+    border-radius: calc(5px * var(--s));
+    padding: calc(5px * var(--s)) 0;
+    box-shadow: 0 calc(10px * var(--s)) calc(28px * var(--s)) rgba(0, 0, 0, 0.85);
+    filter: blur(calc(0.85px * var(--s)));
+    z-index: 10;
+    font-size: calc(17px * var(--s));
+    font-weight: 400;
+  }
+
+  .ac-item {
+    display: flex;
+    align-items: center;
+    gap: calc(9px * var(--s));
+    padding: calc(4px * var(--s)) calc(12px * var(--s));
+    color: rgba(205, 218, 232, 0.78);
+  }
+  .ac-item:first-child {
+    background: rgba(34, 96, 140, 0.58);
+    color: #e6f4ff;
+  }
+  .ac-badge {
+    color: #24e5c4;
+    font-weight: 600;
+    font-size: calc(15px * var(--s));
+  }
+
+  .terminal-drawer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(28px * var(--s));
+    padding: calc(12px * var(--s)) calc(26px * var(--s));
+    background: linear-gradient(to bottom, rgba(10, 13, 18, 0.0) 0%, rgba(10, 13, 18, 0.88) 25%, rgba(6, 8, 12, 0.95) 100%);
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    transform: perspective(calc(700px * var(--s))) rotateX(12deg) rotateZ(-3.2deg);
+    transform-origin: center bottom;
+    opacity: 0;
+    filter: blur(calc(1.05px * var(--s)));
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  .term-tabs {
+    display: flex;
+    gap: calc(18px * var(--s));
+    font-size: calc(12px * var(--s));
+    letter-spacing: 0.08em;
+    color: rgba(155, 168, 184, 0.55);
+    margin-bottom: calc(8px * var(--s));
+  }
+  .term-tabs .active-tab {
+    color: #d8e2ee;
+    border-bottom: 1.5px solid #e58d14;
+    padding-bottom: calc(2px * var(--s));
+  }
+  .term-line {
+    font-size: calc(13px * var(--s));
+    line-height: 1.55;
+    color: rgba(185, 200, 218, 0.78);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .term-warn { color: rgba(242, 190, 35, 0.85); }
+  .term-err  { color: rgba(240, 65, 85, 0.88); }
+
+  /* Optical dark-room vignette + gentle screen-edge ambient glow */
+  .vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 25;
+    background:
+      linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.18) 22%, rgba(0,0,0,0) 42%, rgba(0,0,0,0) 64%, rgba(0,0,0,0.40) 84%, rgba(0,0,0,0.95) 100%),
+      radial-gradient(ellipse 92% 76% at 50% 48%, rgba(0,0,0,0) 38%, rgba(0,0,0,0.62) 80%, rgba(0,0,0,0.97) 100%);
+  }
+</style>
+</head>
+<body>
+  <div class="viewport" id="viewport">
+    <div class="stage-fade" id="stageFade">
+      <div class="camera" id="camera">
+        <div class="caret-light" id="caretLight"></div>
+        <div class="ide-chrome" id="ideChrome">
+          <div class="tabs">
+            <div class="tab">
+              <span id="tabName">december.rs</span>
+              <span class="dot"></span>
+            </div>
+            <div class="tab-inactive" id="tabSecondary">lib.rs</div>
+          </div>
+          <div class="breadcrumbs" id="breadcrumbs">
+            <span class="bc-proj" id="bcProject">LONELY_DECEMBER</span>
+            <span>&gt;</span>
+            <span>src</span>
+            <span>&gt;</span>
+            <span id="bcFile">december.rs</span>
+            <span>&gt;</span>
+            <span class="bc-fn" id="bcFn">fn december</span>
+          </div>
+        </div>
+        <div class="editor-lines" id="editorLines"></div>
+      </div>
+    </div>
+
+    <div class="terminal-drawer" id="terminalDrawer">
+      <div class="term-tabs">
+        <span class="active-tab">TERMINAL</span>
+        <span>OUTPUT</span>
+        <span>PROBLEMS</span>
+      </div>
+      <div id="terminalBody"></div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+<script>
+/* SONG_DATA */
+/* TIMELINE_DATA */
+(() => {
+  let TL = null;
+  let LINE_HEIGHT = 60;
+  let SCALE = 1;
+  let SMOOTH_CAM_X = 0;
+  let SMOOTH_CAM_Y = 0;
+  let SMOOTH_LIGHT_X = 120;
+  let SMOOTH_LIGHT_Y = 120;
+  let SMOOTH_LINE = 1;
+  let LAST_T = -1;
+
+  const stageFade = document.getElementById('stageFade');
+  const cameraEl = document.getElementById('camera');
+  const caretLight = document.getElementById('caretLight');
+  const editorLines = document.getElementById('editorLines');
+  const terminalDrawer = document.getElementById('terminalDrawer');
+  const terminalBody = document.getElementById('terminalBody');
+
+  function easeInOutSine(t) {
+    return -(Math.cos(Math.PI * t) - 1) / 2;
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function dampAlpha(speed, dtSec) {
+    return 1 - Math.exp(-speed * Math.max(0.001, Math.min(0.1, dtSec)));
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function sampleCameraPose(tMs) {
+    const kfs = TL.camera || [];
+    if (kfs.length === 0) return { rx: 10, ry: 7, rz: -4, zoom: 1.15 };
+    if (tMs <= kfs[0].atMs) return kfs[0];
+    if (tMs >= kfs[kfs.length - 1].atMs) return kfs[kfs.length - 1];
+    for (let i = 0; i < kfs.length - 1; i++) {
+      const a = kfs[i], b = kfs[i + 1];
+      if (tMs >= a.atMs && tMs <= b.atMs) {
+        const u = easeInOutSine((tMs - a.atMs) / Math.max(1, b.atMs - a.atMs));
+        return {
+          rx: lerp(a.rx, b.rx, u),
+          ry: lerp(a.ry, b.ry, u),
+          rz: lerp(a.rz, b.rz, u),
+          zoom: lerp(a.zoom, b.zoom, u),
+        };
+      }
+    }
+    return kfs[0];
+  }
+
+  window.initTimeline = function (timeline) {
+    TL = timeline;
+    const w = timeline.meta?.width || 576;
+    const h = timeline.meta?.height || 1024;
+    SCALE = w / 576;
+    LINE_HEIGHT = 60 * SCALE;
+
+    document.documentElement.style.setProperty('--w', w + 'px');
+    document.documentElement.style.setProperty('--h', h + 'px');
+    document.documentElement.style.setProperty('--s', String(SCALE));
+
+    document.getElementById('tabName').textContent = timeline.meta?.filename || 'song.rs';
+    document.getElementById('bcProject').textContent = timeline.meta?.project || 'LYRIC_CODE';
+    document.getElementById('bcFile').textContent = timeline.meta?.filename || 'song.rs';
+    document.getElementById('bcFn').textContent = timeline.meta?.functionName || 'fn main';
+
+    terminalBody.innerHTML = '';
+    const cmdLine = document.createElement('div');
+    cmdLine.className = 'term-line';
+    cmdLine.textContent = timeline.meta?.terminalCommand || '~/project (main*) $ cargo run --release';
+    terminalBody.appendChild(cmdLine);
+
+    for (const tl of (timeline.meta?.terminalLines || [])) {
+      const div = document.createElement('div');
+      div.className = 'term-line ' + (tl.includes('error') ? 'term-err' : tl.includes('warning') ? 'term-warn' : '');
+      div.textContent = tl;
+      terminalBody.appendChild(div);
+    }
+
+    editorLines.innerHTML = '';
+    for (const ln of timeline.lines) {
+      const wrap = document.createElement('div');
+      wrap.className = 'code-line-wrap';
+      wrap.id = 'line_' + ln.id;
+
+      const refl = document.createElement('div');
+      refl.className = 'line-reflection';
+
+      const bloom = document.createElement('div');
+      bloom.className = 'line-bloom';
+
+      const content = document.createElement('div');
+      content.className = 'line-content';
+
+      wrap.appendChild(refl);
+      wrap.appendChild(bloom);
+      wrap.appendChild(content);
+      editorLines.appendChild(wrap);
+    }
+
+    SMOOTH_CAM_X = 0;
+    SMOOTH_CAM_Y = 0;
+    SMOOTH_LIGHT_X = 120 * SCALE;
+    SMOOTH_LIGHT_Y = 120 * SCALE;
+    SMOOTH_LINE = 1;
+    LAST_T = -1;
+  };
+
+  window.seekTo = function (tMs) {
+    if (!TL) return;
+    const w = TL.meta?.width || 576;
+    const h = TL.meta?.height || 1024;
+    const duration = TL.meta?.durationMs || 30000;
+    const dtSec = (LAST_T < 0 || tMs < LAST_T) ? 0.016 : (tMs - LAST_T) / 1000.0;
+
+    const closeup = TL.meta?.closeup;
+    const fadeIn = closeup ? 160 : 280;
+    const fadeOut = closeup ? 120 : 480;
+    let fade = 1;
+    if (tMs < fadeIn) fade = Math.max(closeup ? .4 : .05, tMs / fadeIn);
+    else if (tMs > duration - fadeOut) fade = Math.max(0, (duration - tMs) / fadeOut);
+    stageFade.style.opacity = String(fade);
+
+    let activeIdx = 0;
+    for (let i = 0; i < TL.lines.length; i++) {
+      const ln = TL.lines[i];
+      if (ln.instant) {
+        if (tMs >= (ln.appearAtMs || 0)) activeIdx = Math.max(activeIdx, i);
+      } else if (tMs >= ln.startMs) {
+        activeIdx = i;
+      }
+    }
+    if (activeIdx === 0 && TL.lines.length > 1) activeIdx = 1;
+
+    if (LAST_T < 0 || tMs < LAST_T) {
+      SMOOTH_LINE = activeIdx;
+    } else {
+      SMOOTH_LINE = lerp(SMOOTH_LINE, activeIdx, dampAlpha(6.8, dtSec));
+    }
+
+    let caretX = 120 * SCALE;
+    let caretY = activeIdx * LINE_HEIGHT;
+    let wordLeft = null;
+    let caretIsErr = false;
+    let activeTypingGlow = 0;
+
+    for (let i = 0; i < TL.lines.length; i++) {
+      const ln = TL.lines[i];
+      const wrap = document.getElementById('line_' + ln.id);
+      const refl = wrap.children[0];
+      const bloom = wrap.children[1];
+      const content = wrap.children[2];
+
+      const indentStr = '  '.repeat(ln.indent || 0);
+      let html = `<span class="tok tok-plain">${indentStr}</span>`;
+      let bloomHtml = `<span class="tok tok-plain">${indentStr}</span>`;
+      let visible = false;
+      let lastRole = 'plain';
+      let isTypingNow = false;
+      let hintHtml = '';
+
+      if (ln.instant) {
+        visible = tMs >= (ln.appearAtMs || 0);
+        if (visible) {
+          for (const tok of ln.tokens) {
+            const sq = tok.squiggle ? ' tok-squiggle' : '';
+            const span = `<span class="tok tok-${tok.role}${sq}">${escapeHtml(tok.text)}</span>`;
+            html += span;
+            bloomHtml += span;
+          }
+        }
+      } else {
+        visible = tMs >= ln.startMs;
+        if (visible) {
+          for (let ti = 0; ti < ln.tokens.length; ti++) {
+            const tok = ln.tokens[ti];
+            if (tMs < tok.startMs) break;
+            let bodyTxt = tok.text;
+            let leadChar = '';
+            let leadOpacity = 1;
+            if (tMs < tok.endMs) {
+              const frac = Math.max(0, Math.min(1, (tMs - tok.startMs) / Math.max(1, tok.endMs - tok.startMs)));
+              const space = closeup && tok.lyric && tok.text.startsWith(' ') ? 1 : 0;
+              const pos = space + frac * (tok.text.length - space);
+              const solidCount = Math.floor(pos);
+              const subFrac = pos - solidCount;
+              if (solidCount < tok.text.length) {
+                bodyTxt = tok.text.slice(0, solidCount);
+                leadChar = tok.text[solidCount];
+                leadOpacity = 0.25 + 0.75 * Math.min(1, subFrac * 1.4);
+                isTypingNow = true;
+                activeTypingGlow = 1;
+              }
+            }
+            const sq = tok.squiggle ? ' tok-squiggle' : '';
+            const sel = (ln.selection && ln.selection.tokenIndex === ti && tMs >= ln.selection.startMs && tMs <= ln.selection.endMs) ? ' tok-selected' : '';
+            const leadHtml = leadChar
+              ? `<span class="char-lead" style="opacity:${leadOpacity.toFixed(3)}">${escapeHtml(leadChar)}</span>`
+              : '';
+            const wordClass = tok.lyric ? ' lyric-word' : '';
+            const span = `<span class="tok tok-${tok.role}${sq}${sel}${wordClass}">${escapeHtml(bodyTxt)}${leadHtml}</span>`;
+            html += span;
+            bloomHtml += `<span class="tok tok-${tok.role}">${escapeHtml(bodyTxt + leadChar)}</span>`;
+            lastRole = tok.role;
+          }
+          if (ln.inlayHint && tMs >= ln.inlayHint.atMs) {
+            hintHtml = `<span class="inlay-hint">${escapeHtml(ln.inlayHint.text)}</span>`;
+          }
+        }
+      }
+
+      const isActive = (i === activeIdx);
+      wrap.classList.toggle('active', isActive);
+      wrap.style.visibility = visible ? 'visible' : 'hidden';
+
+      const dist = Math.abs(i - SMOOTH_LINE);
+      const blurPx = dist < 0.3 ? 0 : Math.min(6.4, (dist - 0.2) * 1.45) * SCALE;
+      const op = dist < 0.3 ? 1 : Math.max(0.12, 1 - dist * 0.24);
+      wrap.style.filter = blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : 'none';
+      wrap.style.opacity = String(visible ? op.toFixed(3) : 0);
+
+      let caretHtml = '';
+      if (isActive && !ln.instant && visible) {
+        const blinkOff = !isTypingNow && ((Math.floor(tMs / 420) % 2) === 1) && (tMs > ln.endMs + 250);
+        const isErr = (lastRole === 'err');
+        caretIsErr = isErr;
+        const errCls = isErr ? ' err-caret' : '';
+        const opStyle = blinkOff ? 'opacity:0.15;' : 'opacity:1;';
+        caretHtml = `<span class="caret${errCls}" id="activeCaret" style="${opStyle}"></span>`;
+      }
+
+      content.innerHTML = html + caretHtml + hintHtml;
+      bloom.innerHTML = (dist < 1.6 && visible) ? bloomHtml : '';
+      refl.innerHTML = isActive ? bloomHtml : '';
+
+      const existingAc = wrap.querySelector('.autocomplete-popup');
+      if (existingAc) existingAc.remove();
+      if (isActive && ln.autocomplete && tMs >= ln.autocomplete.triggerMs && tMs <= ln.autocomplete.endMs) {
+        const ac = document.createElement('div');
+        ac.className = 'autocomplete-popup';
+        const caretNode = content.querySelector('#activeCaret');
+        const leftOffset = caretNode ? caretNode.offsetLeft : 140 * SCALE;
+        ac.style.left = Math.max(20 * SCALE, leftOffset - 24 * SCALE) + 'px';
+        for (const item of ln.autocomplete.items) {
+          const row = document.createElement('div');
+          row.className = 'ac-item';
+          row.innerHTML = `<span class="ac-badge">λ</span><span>${escapeHtml(item)}</span>`;
+          ac.appendChild(row);
+        }
+        wrap.appendChild(ac);
+      }
+
+      if (isActive) {
+        const caretNode = content.querySelector('#activeCaret');
+        const lyric = Array.from(content.querySelectorAll('.lyric-word')).at(-1);
+        caretX = (caretNode ? caretNode.offsetLeft : content.offsetWidth) + 20 * SCALE;
+        caretY = editorLines.offsetTop + wrap.offsetTop + LINE_HEIGHT * 0.5;
+        if (lyric) wordLeft = lyric.offsetLeft + 20 * SCALE;
+      }
+    }
+
+    // Smooth gimbal-like camera tracking & dynamic light halo
+    const pose = sampleCameraPose(tMs);
+    const current = TL.lines[activeIdx];
+    const next = TL.lines[activeIdx + 1];
+    const lead = next
+      ? (closeup ? 360 : Math.min(380, Math.max(0, next.startMs - current.endMs + 28)))
+      : 0;
+    const ramp = value => easeInOutSine(Math.max(0, Math.min(1, value)));
+    const approach = lead ? ramp((tMs - next.startMs + lead) / lead) : 0;
+    const firstVocal = closeup ? current.tokens.find(token => token.lyric)?.startMs ?? 0 : 0;
+    const settle = closeup
+      ? 1 - ramp((tMs - firstVocal - 95) / 520)
+      : activeIdx > 1 ? 1 - ramp((tMs - current.startMs) / 300) : 0;
+    const pullback = Math.max(approach, settle);
+    const anchorX = w * .62;
+    const normalScale = closeup ? 1.62 + (pose.zoom - .95) * .36 : pose.zoom;
+    let zoom = normalScale * (1 - (closeup ? .10 : .23) * pullback);
+    let aimX = caretX;
+    let glowX = caretX;
+    let glowY = caretY;
+    if (wordLeft !== null) {
+      const wordWidth = caretX - wordLeft;
+      zoom = Math.min(zoom, w * (closeup ? .84 : .86) / (wordWidth + (closeup ? 18 : 12) * SCALE));
+      aimX = Math.min(caretX, wordLeft + (anchorX - (closeup ? 44 : 31) * SCALE) / zoom);
+    }
+    const movingCaret = document.getElementById('activeCaret');
+    if (approach && movingCaret) {
+      const nextIndent = editorLines.children[activeIdx + 1].children[2].firstElementChild.offsetWidth;
+      const nextCaretX = 21 * SCALE + nextIndent;
+      const handoff = closeup ? ramp((approach - .45) / .55) : approach;
+      const pan = closeup && tMs <= current.endMs ? handoff * .25 : handoff;
+      aimX = lerp(aimX, nextCaretX, pan);
+      if (!closeup || tMs > current.endMs + 120) {
+        glowX = lerp(caretX, nextCaretX, handoff);
+        glowY = caretY + LINE_HEIGHT * handoff;
+        movingCaret.style.transform = `translate(${glowX - caretX}px, ${glowY - caretY}px)`;
+        if (!closeup) movingCaret.style.opacity = '1';
+      }
+    }
+    const targetCamX = aimX - anchorX;
+    const targetCamY = caretY + LINE_HEIGHT * (closeup ? .35 : .4) * approach - h * 0.53;
+    if (LAST_T < 0 || tMs < LAST_T) {
+      SMOOTH_CAM_X = targetCamX;
+      SMOOTH_CAM_Y = targetCamY;
+      SMOOTH_LIGHT_X = glowX;
+      SMOOTH_LIGHT_Y = glowY;
+    } else {
+      SMOOTH_CAM_X = lerp(SMOOTH_CAM_X, targetCamX, dampAlpha(closeup ? 10 + 12 * pullback : 11 + 21 * pullback, dtSec));
+      SMOOTH_CAM_Y = lerp(SMOOTH_CAM_Y, targetCamY, dampAlpha(6.2, dtSec));
+      SMOOTH_LIGHT_X = lerp(SMOOTH_LIGHT_X, glowX, dampAlpha(12.0, dtSec));
+      SMOOTH_LIGHT_Y = lerp(SMOOTH_LIGHT_Y, glowY, dampAlpha(12.0, dtSec));
+    }
+    LAST_T = tMs;
+
+    const pulse = 1.0 + 0.14 * Math.sin(tMs * 0.008) + 0.18 * activeTypingGlow;
+    caretLight.style.left = SMOOTH_LIGHT_X.toFixed(1) + 'px';
+    caretLight.style.top = SMOOTH_LIGHT_Y.toFixed(1) + 'px';
+    caretLight.style.transform = `scale(${pulse.toFixed(3)})`;
+    caretLight.classList.toggle('err-light', caretIsErr);
+
+    const swayZ = Math.sin(tMs * 0.00115) * 0.85;
+    const swayY = Math.cos(tMs * 0.0009) * 1.35;
+    const swayX = Math.sin(tMs * 0.00072) * 0.75;
+
+    const tx = -SMOOTH_CAM_X;
+    const ty = -SMOOTH_CAM_Y;
+
+    cameraEl.style.transform = `
+      translate3d(${w * 0.62}px, ${h * 0.53}px, 0px)
+      scale(${zoom.toFixed(4)})
+      rotateX(${(pose.rx * (closeup ? 1.2 : 1) + swayX).toFixed(2)}deg)
+      rotateY(${(pose.ry + swayY).toFixed(2)}deg)
+      rotateZ(${(pose.rz * (closeup ? 1.35 : 1) + swayZ).toFixed(2)}deg)
+      translate3d(${(tx - w * 0.62).toFixed(1)}px, ${(ty - h * 0.53).toFixed(1)}px, 0px)
+    `;
+
+    const termAt = TL.meta?.terminalShowAtMs ?? Math.floor(duration * 0.72);
+    if (tMs >= termAt && tMs < termAt + 2600) {
+      const u = easeInOutSine(Math.min(1, (tMs - termAt) / 650));
+      terminalDrawer.style.opacity = String((u * Math.min(1,(termAt + 2600 - tMs)/450) * 0.58 * fade).toFixed(3));
+      terminalDrawer.style.transform = `perspective(${700 * SCALE}px) rotateX(12deg) rotateZ(-3.2deg) translateY(${(1 - u) * 35 * SCALE}px)`;
+    } else {
+      terminalDrawer.style.opacity = '0';
+    }
+  };
+})();
+
+document.title = song.title + ' — ' + song.artist;
+window.initTimeline(timeline);
+window.macroFrame = seconds => window.seekTo(seconds * 1000);
+window.macroFrame(0);
+
+if (!new URLSearchParams(location.search).has('render')) {
+  const player = document.createElement('audio');
+  player.controls = true;
+  player.src = song.audio;
+  player.style.cssText = 'position:fixed;left:1rem;bottom:1rem;max-width:90vw;z-index:10';
+  document.body.append(player);
+  let nextFrame;
+  function preview() {
+    window.macroFrame(Math.min(song.duration, player.currentTime));
+    if (!player.paused && !player.ended) nextFrame = requestAnimationFrame(preview);
+  }
+  player.onplay = () => { cancelAnimationFrame(nextFrame); preview(); };
+  player.onseeked = () => window.macroFrame(player.currentTime);
+}
+</script>
+</body>
+</html>
