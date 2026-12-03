@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import unicodedata
@@ -359,13 +360,18 @@ def build(out, info, words):
         offset=0,
         cues=make_cues(words, info["duration"]),
     )
-    stage = (ROOT / "assets/panggung.html").read_text(encoding="utf-8")
-    a = stage.index("const song = ")
-    b = stage.index("document.title", a)
+    preset = info.get("preset", "macro")
+    filename = "macro.html" if preset == "macro" else "panggung.html"
+    stage = (ROOT / "assets" / filename).read_text(encoding="utf-8")
     payload = json.dumps(song, ensure_ascii=False).replace("<", "\\u003c")
-    (out / "index.html").write_text(
-        stage[:a] + "const song = " + payload + ";\n" + stage[b:], encoding="utf-8"
-    )
+    if preset == "macro":
+        shutil.copytree(ROOT / "assets/fonts", out / "fonts", dirs_exist_ok=True)
+        stage = stage.replace("/* SONG_DATA */", "const song = " + payload + ";")
+    else:
+        a = stage.index("const song = ")
+        b = stage.index("document.title", a)
+        stage = stage[:a] + "const song = " + payload + ";\n" + stage[b:]
+    (out / "index.html").write_text(stage, encoding="utf-8")
     print(
         f"HTML siap: {out / 'index.html'} ({len(words)} kata, {info['duration']} detik)"
     )
@@ -374,6 +380,7 @@ def build(out, info, words):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("query", nargs="?", help="Judul atau link track Spotify")
+    parser.add_argument("--preset", choices=("macro", "classic"), help="Gaya editor (default macro)")
     parser.add_argument("--artist", default="")
     parser.add_argument("--country", default="ID")
     parser.add_argument("--duration", type=float, default=30)
@@ -411,7 +418,11 @@ def main():
                 (out / "lyrics.txt").read_text(encoding="utf-8-sig"),
             )
         )
+        if args.preset:
+            info["preset"] = args.preset
+        info.setdefault("preset", "classic")
         build(out, info, words)
+        save(out / "source.json", info)
         save(out / "words.json", words)
         return
     if not args.query or not (
@@ -514,6 +525,7 @@ def main():
     info = dict(
         title=track["trackName"],
         artist=track["artistName"],
+        preset=args.preset or "macro",
         release=track["trackViewUrl"],
         source=source_url,
         start=args.start,

@@ -1,6 +1,6 @@
 ---
 name: typografi-coding-vs-code
-description: Buat video lirik bergaya VS Code dari judul lagu, artis, atau link Spotify. Cari rekaman dan lirik sendiri, cocokkan kata dengan vokal, hasilkan HTML editable dan MP4 vertikal 60 fps.
+description: Buat video lirik bergaya editor kode dari judul lagu, artis, atau link Spotify. Cari rekaman dan lirik sendiri, cocokkan setiap kata dengan vokal, lalu render MP4 vertikal dengan close-up 3D, kursor menyala, pantulan, dan zoom halus.
 ---
 
 # Tipografi coding VS Code
@@ -28,4 +28,6 @@ node scripts/render.mjs PATH_HASIL/index.html PATH_HASIL/hasil.mp4
 
 ## Aturan panggung
 
-Sumber teks dan timing berada di words.json. Perubahan kata harus dilakukan di sana lalu dikompilasi ulang lewat --reviewed. Setiap baris menampilkan kata di dalam literal pseudo-Rust; awalan sintaks langsung muncul saat vokal masuk, jeda menahan ketikan, dan tanda penutup muncul saat kata terakhir selesai. Jaga tab editor tetap terbaca saat zoom, kursor mengikuti lebar teks, dan kamera tetap bergerak kontinu melintasi batas baris. Template HTML manual dari versi awal tetap bisa dirender.
+Sumber teks dan timing berada di words.json. Perubahan kata dilakukan di sana lalu dikompilasi ulang lewat --reviewed. Setiap baris menampilkan kata di dalam literal pseudo-Rust. Awalan sintaks muncul saat vokal masuk, jeda menahan ketikan, dan tanda penutup muncul saat kata terakhir selesai.
+
+Gunakan preset bawaan macro untuk gaya referensi. Kamera mengikuti kursor dengan perspektif miring, baris aktif tetap tajam, cahaya kursor dan pantulan mengikuti warna sintaks, dan kamera mundur sejenak saat terminal muncul. Render macro memakai 576 × 1024 pada 30 fps. Gunakan --preset classic bila pengguna memilih gaya awal 60 fps. Untuk mengubah gaya proyek sebelumnya, tambahkan --preset macro pada perintah --reviewed. Pastikan folder fonts dan clip.m4a ikut saat memindahkan HTML ke folder lain.

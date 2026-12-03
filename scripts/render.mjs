@@ -16,7 +16,7 @@ const work = await mkdtemp(path.join(tmpdir(), 'typografi-'));
 let browser, encoder;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
-  const page = await browser.newPage();
+  const page = await browser.newPage({viewport:{width:576,height:1024}});
   await page.goto(pathToFileURL(path.resolve(html)).href + '?render');
   const { duration, offset, audio, cues } = await page.evaluate(() => song);
   if (!(Number.isFinite(duration) && duration > 0 && Number.isFinite(offset) && offset >= 0 && cues.length)) {
@@ -52,7 +52,10 @@ try {
       time = t; count = n;
     }
   }
-  const args = ['-v','error','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0'];
+  const macro = await page.evaluate(()=>typeof window.macroFrame==='function');
+  const fps = macro ? 30 : 60;
+  await page.evaluate(()=>document.fonts.ready.then(()=>true));
+  const args = ['-v','error','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0'];
   if (audio) {
     const file = path.resolve(path.dirname(html),audio);
     await access(file);
@@ -66,12 +69,19 @@ try {
   const closed = once(encoder,'close');
   closed.catch(()=>{});
   encoder.stdin.on('error',()=>{});
-  for (let i=0;i<Math.ceil(duration*60);i++) {
-    const jpg = await page.evaluate(t=>{
-      window.drawFrame(t);
-      return document.querySelector('canvas').toDataURL('image/jpeg',0.96).split(',')[1];
-    },i/60);
-    await new Promise((resolve,reject)=>encoder.stdin.write(Buffer.from(jpg,'base64'),err=>err?reject(err):resolve()));
+  for (let i=0;i<Math.ceil(duration*fps);i++) {
+    let frame;
+    if (macro) {
+      await page.evaluate(t=>window.macroFrame(t),i/fps);
+      frame=await page.screenshot({type:'jpeg',quality:96});
+    } else {
+      const jpg=await page.evaluate(t=>{
+        window.drawFrame(t);
+        return document.querySelector('canvas').toDataURL('image/jpeg',0.96).split(',')[1];
+      },i/fps);
+      frame=Buffer.from(jpg,'base64');
+    }
+    await new Promise((resolve,reject)=>encoder.stdin.write(frame,err=>err?reject(err):resolve()));
   }
   encoder.stdin.end();
   if ((await closed)[0] !== 0) throw Error('FFmpeg render failed');
